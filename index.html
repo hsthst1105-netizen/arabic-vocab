@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>아랍어 단어장</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ebe8e1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f0e" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="아랍어 단어장">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400..700&display=swap">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <h1>아랍어 단어장 <span class="count" id="count"></span></h1>
+      <button class="icon-btn" id="quizBtn" aria-label="암기 모드" title="암기 모드">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button class="icon-btn" id="menuBtn" aria-label="메뉴" aria-haspopup="true" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" class="fill"/><circle cx="12" cy="12" r="1.6" class="fill"/><circle cx="12" cy="19" r="1.6" class="fill"/></svg>
+      </button>
+      <div class="menu" id="menu" hidden>
+        <p class="menu-h">정렬</p>
+        <button data-act="sort-no">번호순</button>
+        <button data-act="sort-ar">아랍어 알파벳순</button>
+        <button data-act="sort-en">뜻 가나다·ABC순</button>
+        <button data-act="sort-new">최근 추가순</button>
+        <hr>
+        <button data-act="export-csv">엑셀(CSV)로 내보내기</button>
+        <button data-act="export-json">백업 파일 저장</button>
+        <button data-act="import">백업·CSV 불러오기</button>
+        <hr>
+        <button data-act="reset" class="danger">처음 단어장으로 되돌리기</button>
+      </div>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+      <input id="q" type="search" placeholder="아랍어 · 뜻 · 발음 · 메모 · 번호" autocomplete="off" enterkeyhint="search" aria-label="검색">
+      <button class="clear" id="clearQ" type="button" aria-label="검색어 지우기" hidden>×</button>
+    </label>
+  </header>
+
+  <main>
+    <ul class="list" id="list"></ul>
+    <div class="empty" id="empty" hidden></div>
+  </main>
+
+  <button class="fab" id="addBtn" aria-label="단어 추가">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <!-- 상세 보기 -->
+  <dialog class="sheet" id="detail" aria-label="단어 상세">
+    <div class="sheet-body">
+      <div class="d-no" id="dNo"></div>
+      <div class="d-word ar" id="dWord" dir="rtl" lang="ar"></div>
+      <div class="d-pron" id="dPron"></div>
+      <div class="d-meaning" id="dMeaning"></div>
+      <div class="d-note" id="dNote"></div>
+      <div class="d-actions">
+        <button class="btn" id="speakBtn" type="button">발음 듣기</button>
+        <button class="btn" id="editBtn" type="button">수정</button>
+        <button class="btn danger" id="delBtn" type="button">삭제</button>
+      </div>
+      <button class="btn ghost wide" type="button" data-close>닫기</button>
+    </div>
+  </dialog>
+
+  <!-- 추가 / 수정 -->
+  <dialog class="sheet" id="editor" aria-labelledby="formTitle">
+    <form class="sheet-body" id="form">
+      <h2 id="formTitle">단어 추가</h2>
+      <label>아랍어 <b>*</b>
+        <input name="word" class="ar" dir="rtl" lang="ar" required autocomplete="off" spellcheck="false">
+      </label>
+      <label>뜻 <b>*</b>
+        <input name="meaning" required autocomplete="off" placeholder="예: door, 문">
+      </label>
+      <label>발음 <span class="opt">선택</span>
+        <input name="pron" autocomplete="off" placeholder="예: 바브">
+      </label>
+      <label>메모 <span class="opt">선택</span>
+        <textarea name="note" rows="2" placeholder="예문, 복수형, 남성/여성 등"></textarea>
+      </label>
+      <label>번호 <span class="opt">비우면 마지막 번호 다음</span>
+        <input name="no" type="number" inputmode="numeric" min="1" step="1">
+      </label>
+      <p class="dup" id="dup" hidden></p>
+      <div class="d-actions">
+        <button type="button" class="btn ghost" data-close>취소</button>
+        <button type="submit" class="btn primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 암기 모드 -->
+  <dialog class="sheet quiz" id="quiz" aria-label="암기 모드">
+    <div class="sheet-body">
+      <div class="q-top">
+        <span id="qPos"></span>
+        <button class="btn ghost small" id="qFlipMode" type="button"></button>
+      </div>
+      <button class="card" id="qCard" type="button" aria-live="polite">
+        <span class="q-front" id="qFront"></span>
+        <span class="q-back" id="qBack" hidden></span>
+        <span class="q-hint" id="qHint">눌러서 정답 보기</span>
+      </button>
+      <div class="d-actions">
+        <button class="btn" id="qPrev" type="button">이전</button>
+        <button class="btn" id="qSpeak" type="button">발음</button>
+        <button class="btn primary" id="qNext" type="button">다음</button>
+      </div>
+      <button class="btn ghost wide" type="button" data-close>닫기</button>
+    </div>
+  </dialog>
+
+  <input type="file" id="file" accept=".json,.csv,application/json,text/csv" hidden>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="words.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

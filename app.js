@@ -1,0 +1,434 @@
+(() => {
+  'use strict';
+
+  const KEY = 'arabic-vocab:v1';
+  const SORT_KEY = 'arabic-vocab:sort';
+  const $ = (s) => document.querySelector(s);
+
+  // ── 저장 ─────────────────────────────────
+  let words = load();
+  let sort = localStorage.getItem(SORT_KEY) || 'no';
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function seed() {
+    const t = Date.now();
+    return (window.SEED_WORDS || []).map((w, i) => clean({ ...w, id: uid() + i, added: t - (1000 - i) }));
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr.map(clean).filter(Boolean);
+      }
+    } catch (e) { /* 손상된 저장값이면 처음 단어장으로 */ }
+    return seed();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(words)); }
+    catch (e) { toast('저장 공간이 부족합니다. 백업 파일을 저장해 두세요.'); }
+  }
+  function clean(w) {
+    if (!w || !String(w.word || '').trim()) return null;
+    const no = parseInt(w.no, 10);
+    return {
+      id: String(w.id || uid()),
+      no: Number.isFinite(no) && no > 0 ? no : null,
+      word: String(w.word).trim(),
+      meaning: String(w.meaning ?? '').trim(),
+      pron: String(w.pron ?? '').trim(),
+      note: String(w.note ?? '').trim(),
+      added: Number(w.added) || Date.now(),
+    };
+  }
+  if (!localStorage.getItem(KEY)) save();
+
+  // ── 검색용 정규화 ─────────────────────────
+  // 하라캇(모음 부호)·타트윌을 빼고, 알리프/야/타 마르부타 변형을 하나로 묶어
+  // "كبير" 로 검색해도 "كَبير" 가 나오게 함.
+  const HARAKAT = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
+  function normAr(s) {
+    return s.replace(HARAKAT, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي');
+  }
+  function norm(s) { return normAr(String(s).toLowerCase()).replace(/\s+/g, ' ').trim(); }
+  function bare(s) { return s.replace(HARAKAT, ''); }
+
+  // ── 정렬 ─────────────────────────────────
+  const arColl = new Intl.Collator('ar');
+  const koColl = new Intl.Collator('ko', { sensitivity: 'base' });
+  function sorted(list) {
+    const a = list.slice();
+    const byNo = (x, y) => (x.no ?? 1e9) - (y.no ?? 1e9) || x.added - y.added;
+    if (sort === 'ar') a.sort((x, y) => arColl.compare(normAr(x.word), normAr(y.word)));
+    else if (sort === 'en') a.sort((x, y) => koColl.compare(x.meaning, y.meaning));
+    else if (sort === 'new') a.sort((x, y) => y.added - x.added);
+    else a.sort(byNo);
+    return a;
+  }
+
+  // ── 목록 그리기 ───────────────────────────
+  const list = $('#list'), empty = $('#empty'), q = $('#q');
+
+  function esc(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function hl(text, needle) {
+    if (!needle) return esc(text);
+    const i = text.toLowerCase().indexOf(needle);
+    if (i < 0) return esc(text);
+    return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + needle.length)) + '</mark>' + esc(text.slice(i + needle.length));
+  }
+
+  function match(w, nq, raw) {
+    if (!nq) return 0;
+    if (/^\d+$/.test(raw) && w.no === +raw) return 1;
+    const nw = norm(w.word);
+    if (nw === nq) return 2;
+    if (nw.startsWith(nq)) return 3;
+    const m = norm(w.meaning);
+    if (m.split(/[,;/]\s*/).some((p) => p === nq || p.startsWith(nq))) return 4;
+    if (nw.includes(nq)) return 5;
+    if (m.includes(nq)) return 6;
+    if (norm(w.pron).includes(nq)) return 7;
+    if (norm(w.note).includes(nq)) return 8;
+    return -1;
+  }
+
+  function render() {
+    const raw = q.value.trim();
+    const nq = norm(raw);
+    $('#clearQ').hidden = !raw;
+    let shown;
+    if (nq) {
+      shown = words.map((w) => [w, match(w, nq, raw)]).filter(([, s]) => s > 0);
+      const base = sorted(shown.map(([w]) => w));
+      const rank = new Map(shown.map(([w, s]) => [w.id, s]));
+      shown = base.sort((a, b) => rank.get(a.id) - rank.get(b.id));
+    } else {
+      shown = sorted(words);
+    }
+
+    $('#count').textContent = nq ? `${shown.length} / ${words.length}` : `${words.length}개`;
+    const lower = raw.toLowerCase();
+    list.innerHTML = shown.map((w) => {
+      const sub = [w.pron, w.note].filter(Boolean).join(' · ');
+      return `<li><button class="row" data-id="${esc(w.id)}">
+        <span class="no">${w.no ?? ''}</span>
+        <span class="m"><span class="meaning">${hl(w.meaning || '(뜻 없음)', lower)}</span>${sub ? `<span class="sub">${hl(sub, lower)}</span>` : ''}</span>
+        <span class="w" lang="ar">${esc(w.word)}</span>
+      </button></li>`;
+    }).join('');
+
+    empty.hidden = shown.length > 0;
+    if (!shown.length) {
+      empty.innerHTML = nq
+        ? `"${esc(raw)}" 검색 결과가 없습니다.<br><button class="btn primary" id="addFromSearch">이 단어 추가하기</button>`
+        : '단어가 없습니다. 아래 + 버튼으로 추가하세요.';
+      const b = $('#addFromSearch');
+      if (b) b.onclick = () => openEditor(null, raw);
+    }
+  }
+
+  // ── 검색 ─────────────────────────────────
+  q.addEventListener('input', render);
+  $('#clearQ').onclick = () => { q.value = ''; render(); q.focus(); };
+
+  // ── 다이얼로그 공통 ───────────────────────
+  document.querySelectorAll('dialog').forEach((d) => {
+    d.addEventListener('click', (e) => {
+      if (e.target === d || e.target.closest('[data-close]')) d.close();
+    });
+  });
+
+  // ── 상세 ─────────────────────────────────
+  const detail = $('#detail');
+  let current = null;
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('.row');
+    if (!row) return;
+    const w = words.find((x) => x.id === row.dataset.id);
+    if (w) openDetail(w);
+  });
+  function openDetail(w) {
+    current = w;
+    $('#dNo').textContent = w.no ? `No. ${w.no}` : '';
+    $('#dWord').textContent = w.word;
+    $('#dPron').textContent = w.pron ? `[${w.pron}]` : '';
+    $('#dMeaning').textContent = w.meaning || '(뜻 없음)';
+    $('#dNote').textContent = w.note;
+    $('#speakBtn').hidden = !canSpeak();
+    detail.showModal();
+  }
+  $('#speakBtn').onclick = () => current && speak(current.word);
+  $('#editBtn').onclick = () => { detail.close(); openEditor(current); };
+  $('#delBtn').onclick = () => {
+    if (!current) return;
+    const w = current, idx = words.indexOf(w);
+    if (idx < 0) return;
+    words.splice(idx, 1);
+    save(); render(); detail.close();
+    toast(`"${w.meaning || bare(w.word)}" 삭제됨`, '되돌리기', () => {
+      words.splice(Math.min(idx, words.length), 0, w); save(); render();
+    });
+  };
+
+  // ── 추가 / 수정 ───────────────────────────
+  const editor = $('#editor'), form = $('#form');
+  let editing = null;
+  function nextNo() { return words.reduce((m, w) => Math.max(m, w.no || 0), 0) + 1; }
+
+  function openEditor(w, prefill) {
+    editing = w || null;
+    form.reset();
+    $('#formTitle').textContent = w ? '단어 수정' : '단어 추가';
+    $('#dup').hidden = true;
+    if (w) {
+      form.word.value = w.word;
+      form.meaning.value = w.meaning;
+      form.pron.value = w.pron;
+      form.note.value = w.note;
+      form.no.value = w.no ?? '';
+    } else if (prefill) {
+      // 검색어가 아랍 문자면 아랍어 칸에, 아니면 뜻 칸에
+      if (/[؀-ۿ]/.test(prefill)) form.word.value = prefill; else form.meaning.value = prefill;
+    }
+    form.no.placeholder = String(nextNo());
+    editor.showModal();
+    (prefill && !/[؀-ۿ]/.test(prefill) ? form.word : (w ? form.meaning : form.word)).focus();
+    checkDup();
+  }
+  function checkDup() {
+    const v = norm(form.word.value);
+    const d = v && words.find((x) => x !== editing && norm(x.word) === v);
+    const el = $('#dup');
+    el.hidden = !d;
+    if (d) el.textContent = `이미 있는 단어입니다: ${d.no ? 'No.' + d.no + ' ' : ''}${d.word} — ${d.meaning}`;
+  }
+  form.word.addEventListener('input', checkDup);
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const data = clean({
+      id: editing?.id,
+      added: editing?.added,
+      word: form.word.value,
+      meaning: form.meaning.value,
+      pron: form.pron.value,
+      note: form.note.value,
+      no: form.no.value || (editing ? editing.no : nextNo()),
+    });
+    if (!data) return;
+    if (editing) Object.assign(editing, data);
+    else words.push(data);
+    save();
+    editor.close();
+    render();
+    toast(editing ? '수정했습니다' : `추가했습니다 (No. ${data.no})`);
+    editing = null;
+  });
+  $('#addBtn').onclick = () => openEditor(null, q.value.trim());
+
+  // ── 발음 (기기 음성 합성) ──────────────────
+  function arVoice() {
+    return speechSynthesis.getVoices().find((v) => /^ar\b|^ar-/i.test(v.lang));
+  }
+  function canSpeak() { return 'speechSynthesis' in window; }
+  function speak(text) {
+    if (!canSpeak()) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ar-SA';
+    const v = arVoice();
+    if (v) u.voice = v;
+    u.rate = 0.8;
+    speechSynthesis.speak(u);
+    if (!v && speechSynthesis.getVoices().length) {
+      toast('폰에 아랍어 음성이 없으면 소리가 안 날 수 있어요');
+    }
+  }
+  if (canSpeak()) speechSynthesis.getVoices();
+
+  // ── 암기 모드 ─────────────────────────────
+  const quiz = $('#quiz');
+  let deck = [], qi = 0, flipped = false;
+  let qMode = localStorage.getItem('arabic-vocab:quiz') || 'ar'; // ar: 아랍어 보고 뜻 맞히기
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function drawCard() {
+    const w = deck[qi];
+    flipped = false;
+    $('#qPos').textContent = `${qi + 1} / ${deck.length}`;
+    $('#qFlipMode').textContent = qMode === 'ar' ? '아랍어 → 뜻' : '뜻 → 아랍어';
+    const front = $('#qFront'), back = $('#qBack');
+    if (qMode === 'ar') {
+      front.className = 'q-front ar'; front.lang = 'ar'; front.dir = 'rtl'; front.textContent = w.word;
+      back.className = 'q-back'; back.removeAttribute('lang'); back.dir = 'auto';
+      back.textContent = w.meaning + (w.pron ? `  [${w.pron}]` : '');
+    } else {
+      front.className = 'q-front'; front.removeAttribute('lang'); front.dir = 'auto'; front.textContent = w.meaning;
+      back.className = 'q-back ar'; back.lang = 'ar'; back.dir = 'rtl'; back.textContent = w.word;
+    }
+    back.hidden = true;
+    $('#qHint').hidden = false;
+    $('#qPrev').disabled = qi === 0;
+    $('#qNext').textContent = qi === deck.length - 1 ? '다시 섞기' : '다음';
+  }
+  $('#quizBtn').onclick = () => {
+    // 검색 중이면 검색 결과만으로 암기
+    const raw = q.value.trim(), nq = norm(raw);
+    const base = nq ? words.filter((w) => match(w, nq, raw) > 0) : words;
+    if (!base.length) return toast('단어가 없습니다');
+    deck = shuffle(base.slice()); qi = 0;
+    drawCard(); quiz.showModal();
+  };
+  $('#qCard').onclick = () => {
+    flipped = !flipped;
+    $('#qBack').hidden = !flipped;
+    $('#qHint').hidden = flipped;
+  };
+  $('#qNext').onclick = () => {
+    if (qi < deck.length - 1) qi++; else { shuffle(deck); qi = 0; }
+    drawCard();
+  };
+  $('#qPrev').onclick = () => { if (qi > 0) { qi--; drawCard(); } };
+  $('#qSpeak').onclick = () => deck[qi] && speak(deck[qi].word);
+  $('#qFlipMode').onclick = () => {
+    qMode = qMode === 'ar' ? 'mean' : 'ar';
+    localStorage.setItem('arabic-vocab:quiz', qMode);
+    drawCard();
+  };
+
+  // ── 메뉴 ─────────────────────────────────
+  const menu = $('#menu'), menuBtn = $('#menuBtn');
+  function setMenu(open) { menu.hidden = !open; menuBtn.setAttribute('aria-expanded', open); }
+  function markSort() {
+    menu.querySelectorAll('[data-act^="sort-"]').forEach((b) => b.classList.toggle('on', b.dataset.act === 'sort-' + sort));
+  }
+  menuBtn.onclick = (e) => { e.stopPropagation(); markSort(); setMenu(menu.hidden); };
+  document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) setMenu(false); });
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    setMenu(false);
+    const act = b.dataset.act;
+    if (act.startsWith('sort-')) {
+      sort = act.slice(5); localStorage.setItem(SORT_KEY, sort); render(); window.scrollTo(0, 0);
+    } else if (act === 'export-csv') exportCsv();
+    else if (act === 'export-json') exportJson();
+    else if (act === 'import') $('#file').click();
+    else if (act === 'reset') {
+      if (confirm('추가·수정한 단어를 모두 지우고 처음 엑셀 단어장(36개)으로 되돌릴까요?\n먼저 백업 파일을 저장해 두는 것을 권합니다.')) {
+        words = seed(); save(); render(); toast('처음 단어장으로 되돌렸습니다');
+      }
+    }
+  });
+
+  // ── 내보내기 / 불러오기 ───────────────────
+  function stamp() { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; }
+  function download(name, text, type) {
+    const blob = new Blob([text], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function csvCell(v) { v = String(v ?? ''); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function exportCsv() {
+    const rows = [['NO.', 'Word', 'Meaning', '발음', '메모']]
+      .concat(sorted(words).map((w) => [w.no ?? '', w.word, w.meaning, w.pron, w.note]));
+    // BOM 을 붙여야 엑셀에서 아랍어·한글이 깨지지 않음
+    download(`아랍어_단어장_${stamp()}.csv`, '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  }
+  function exportJson() {
+    download(`아랍어_단어장_백업_${stamp()}.json`, JSON.stringify({ app: 'arabic-vocab', version: 1, words }, null, 1), 'application/json');
+  }
+  function parseCsv(text) {
+    const rows = []; let row = [], cell = '', inQ = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQ) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
+        else cell += c;
+      } else if (c === '"') inQ = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim()));
+  }
+  $('#file').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    let text = await f.text();
+    text = text.replace(/^﻿/, '');
+    let incoming = [];
+    try {
+      if (/\.json$/i.test(f.name) || text.trim().startsWith('{') || text.trim().startsWith('[')) {
+        const j = JSON.parse(text);
+        incoming = (Array.isArray(j) ? j : j.words || []);
+      } else {
+        const rows = parseCsv(text);
+        const head = rows[0].map((h) => h.trim().toLowerCase());
+        const hasHead = head.some((h) => /word|meaning|아랍|뜻/.test(h));
+        const col = (re, d) => { const i = head.findIndex((h) => re.test(h)); return hasHead && i >= 0 ? i : d; };
+        const iNo = col(/^no|번호/, 0), iW = col(/word|아랍/, 1), iM = col(/meaning|뜻/, 2), iP = col(/발음|pron/, 3), iN = col(/메모|note/, 4);
+        incoming = rows.slice(hasHead ? 1 : 0).map((r) => ({ no: r[iNo], word: r[iW], meaning: r[iM], pron: r[iP], note: r[iN] }));
+      }
+    } catch (err) {
+      return toast('파일을 읽지 못했습니다');
+    }
+    incoming = incoming.map((w) => clean({ ...w, id: undefined })).filter(Boolean);
+    if (!incoming.length) return toast('불러올 단어가 없습니다');
+
+    const replace = confirm(`${incoming.length}개 단어를 찾았습니다.\n\n[확인] 지금 단어장을 이 파일로 바꾸기\n[취소] 지금 단어장에 없는 단어만 추가하기`);
+    if (replace) {
+      words = incoming;
+      toast(`${incoming.length}개로 바꿨습니다`);
+    } else {
+      const have = new Set(words.map((w) => norm(w.word)));
+      let n = 0;
+      for (const w of incoming) {
+        if (have.has(norm(w.word))) continue;
+        if (w.no == null || words.some((x) => x.no === w.no)) w.no = nextNo();
+        words.push(w); have.add(norm(w.word)); n++;
+      }
+      toast(`${n}개 추가 (중복 ${incoming.length - n}개 제외)`);
+    }
+    save(); render();
+  });
+
+  // ── 토스트 ───────────────────────────────
+  let toastT;
+  function toast(msg, actLabel, act) {
+    const t = $('#toast');
+    t.innerHTML = '';
+    const s = document.createElement('span'); s.textContent = msg; t.appendChild(s);
+    if (actLabel) {
+      const b = document.createElement('button'); b.textContent = actLabel;
+      b.onclick = () => { act(); t.classList.remove('show'); };
+      t.appendChild(b);
+    }
+    t.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.classList.remove('show'), actLabel ? 5000 : 2200);
+  }
+
+  // ── 다른 탭에서 바뀌면 반영 ─────────────────
+  window.addEventListener('storage', (e) => { if (e.key === KEY) { words = load(); render(); } });
+
+  // ── 오프라인 지원 ─────────────────────────
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  render();
+})();
