@@ -96,6 +96,29 @@ h1 { flex: 1; margin: 0; font-size: 19px; font-weight: 750; letter-spacing: -.02
 /* ── list ─────────────────────────────── */
 main { max-width: 720px; margin: 0 auto; padding: 4px 12px; }
 .list { list-style: none; margin: 0; padding: 0; }
+.item { display: flex; align-items: center; border-bottom: 1px solid var(--rule); }
+.item .row { flex: 1; border-bottom: 0; }
+.say {
+  flex: none; width: 44px; height: 44px; margin-left: 2px; border: 0; border-radius: 50%;
+  background: none; color: var(--ink-3); display: grid; place-items: center;
+}
+.say:active { background: var(--paper-2); }
+.say svg { width: 21px; height: 21px; }
+.speaking { color: var(--signal) !important; }
+.say.speaking svg { animation: pulse .8s ease-in-out infinite alternate; }
+@keyframes pulse { to { transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .say.speaking svg { animation: none; } }
+.slow-toggle {
+  justify-self: center; height: 34px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--rule); background: none; color: var(--ink-2); font-size: 13px;
+}
+.slow-toggle[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.q-tools { display: flex; gap: 6px; align-items: center; }
+#voiceHelp h2 { margin: 0; font-size: 19px; }
+#voiceHelp p, #voiceHelp ol { margin: 0 0 10px; font-size: 15px; color: var(--ink-2); }
+#voiceHelp ol { padding-left: 20px; display: grid; gap: 6px; }
+#voiceHelp b { color: var(--ink); }
+.vh-note { font-size: 13px !important; color: var(--ink-3) !important; }
 .row {
   display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px;
   width: 100%; padding: 12px 8px; text-align: left;

@@ -65,9 +65,10 @@
       <div class="d-word ar" id="dWord" dir="rtl" lang="ar"></div>
       <div class="d-pron" id="dPron"></div>
       <div class="d-meaning" id="dMeaning"></div>
+      <button class="slow-toggle" type="button" aria-pressed="false">느리게 듣기</button>
       <div class="d-note" id="dNote"></div>
       <div class="d-actions">
-        <button class="btn" id="speakBtn" type="button">발음 듣기</button>
+        <button class="btn say-big" id="speakBtn" type="button">발음 듣기</button>
         <button class="btn" id="editBtn" type="button">수정</button>
         <button class="btn danger" id="delBtn" type="button">삭제</button>
       </div>
@@ -107,7 +108,7 @@
     <div class="sheet-body">
       <div class="q-top">
         <span id="qPos"></span>
-        <button class="btn ghost small" id="qFlipMode" type="button"></button>
+        <span class="q-tools"><button class="slow-toggle" type="button" aria-pressed="false">느리게</button><button class="btn ghost small" id="qFlipMode" type="button"></button></span>
       </div>
       <button class="card" id="qCard" type="button" aria-live="polite">
         <span class="q-front" id="qFront"></span>
@@ -120,6 +121,28 @@
         <button class="btn primary" id="qNext" type="button">다음</button>
       </div>
       <button class="btn ghost wide" type="button" data-close>닫기</button>
+    </div>
+  </dialog>
+
+  <!-- 아랍어 음성 안내 -->
+  <dialog class="sheet" id="voiceHelp" aria-labelledby="vhTitle">
+    <div class="sheet-body">
+      <h2 id="vhTitle">아랍어 음성이 필요해요</h2>
+      <p id="vhNoApi" hidden>이 브라우저는 음성 읽기를 지원하지 않습니다. 크롬이나 삼성 인터넷 최신 버전에서 열어 주세요.</p>
+      <div id="vhSteps">
+        <p>발음은 폰에 깔린 음성 엔진으로 읽어요. 지금 폰에는 아랍어 음성이 없습니다. 한 번만 설치하면 인터넷 없이도 들을 수 있어요.</p>
+        <ol>
+          <li>폰 <b>설정</b> → <b>일반</b> → <b>텍스트 음성 변환</b> (안 보이면 설정 검색창에 "텍스트 음성")</li>
+          <li><b>기본 엔진</b>을 <b>Google 음성 인식 및 합성</b>(Speech Recognition and Synthesis from Google)으로 바꾸기</li>
+          <li>엔진 옆 ⚙️ → <b>음성 데이터 설치</b> → <b>아랍어</b> 다운로드</li>
+          <li>이 앱을 완전히 닫았다가 다시 열기</li>
+        </ol>
+        <p class="vh-note">Google 엔진이 목록에 없으면 Play 스토어에서 "Speech Recognition and Synthesis from Google"을 설치하세요.</p>
+      </div>
+      <div class="d-actions">
+        <button class="btn ghost" type="button" data-close>닫기</button>
+        <button class="btn primary" id="vhTest" type="button">다시 확인</button>
+      </div>
     </div>
   </dialog>
 

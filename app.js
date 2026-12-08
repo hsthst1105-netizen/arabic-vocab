@@ -117,11 +117,11 @@
     const lower = raw.toLowerCase();
     list.innerHTML = shown.map((w) => {
       const sub = [w.pron, w.note].filter(Boolean).join(' · ');
-      return `<li><button class="row" data-id="${esc(w.id)}">
+      return `<li class="item"><button class="row" data-id="${esc(w.id)}">
         <span class="no">${w.no ?? ''}</span>
         <span class="m"><span class="meaning">${hl(w.meaning || '(뜻 없음)', lower)}</span>${sub ? `<span class="sub">${hl(sub, lower)}</span>` : ''}</span>
         <span class="w" lang="ar">${esc(w.word)}</span>
-      </button></li>`;
+      </button>${SPEAK ? `<button class="say" data-say="${esc(w.id)}" aria-label="${esc(w.meaning || '단어')} 발음 듣기">${SPK_ICON}</button>` : ''}</li>`;
     }).join('');
 
     empty.hidden = shown.length > 0;
@@ -149,6 +149,12 @@
   const detail = $('#detail');
   let current = null;
   list.addEventListener('click', (e) => {
+    const say = e.target.closest('.say');
+    if (say) {
+      const w = words.find((x) => x.id === say.dataset.say);
+      if (w) speak(w.word, say);
+      return;
+    }
     const row = e.target.closest('.row');
     if (!row) return;
     const w = words.find((x) => x.id === row.dataset.id);
@@ -161,10 +167,9 @@
     $('#dPron').textContent = w.pron ? `[${w.pron}]` : '';
     $('#dMeaning').textContent = w.meaning || '(뜻 없음)';
     $('#dNote').textContent = w.note;
-    $('#speakBtn').hidden = !canSpeak();
     detail.showModal();
   }
-  $('#speakBtn').onclick = () => current && speak(current.word);
+  $('#speakBtn').onclick = (e) => current && speak(current.word, e.currentTarget);
   $('#editBtn').onclick = () => { detail.close(); openEditor(current); };
   $('#delBtn').onclick = () => {
     if (!current) return;
@@ -234,24 +239,67 @@
   $('#addBtn').onclick = () => openEditor(null, q.value.trim());
 
   // ── 발음 (기기 음성 합성) ──────────────────
-  function arVoice() {
-    return speechSynthesis.getVoices().find((v) => /^ar\b|^ar-/i.test(v.lang));
+  // 폰에 깔린 음성 엔진의 아랍어 목소리로 읽음. 없으면 설치 방법을 안내.
+  const SPEAK = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  const SPK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+  let slow = localStorage.getItem('arabic-vocab:slow') === '1';
+  let arVoice = null;
+  function pickVoice() {
+    const vs = SPEAK ? speechSynthesis.getVoices() : [];
+    const ar = vs.filter((v) => /^ar([-_]|$)/i.test(v.lang));
+    // 네트워크 음성(구글)이 대체로 더 자연스러움
+    arVoice = ar.find((v) => !v.localService) || ar.find((v) => /sa|eg/i.test(v.lang)) || ar[0] || null;
+    return vs.length;
   }
-  function canSpeak() { return 'speechSynthesis' in window; }
-  function speak(text) {
-    if (!canSpeak()) return;
+  function voicesReady() {
+    return new Promise((res) => {
+      if (pickVoice()) return res();
+      let done = false;
+      const fin = () => { if (!done) { done = true; pickVoice(); res(); } };
+      speechSynthesis.addEventListener('voiceschanged', fin, { once: true });
+      setTimeout(fin, 1200);
+    });
+  }
+  if (SPEAK) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
+
+  let speakingEl = null;
+  function mark(el, on) {
+    if (speakingEl && speakingEl !== el) speakingEl.classList.remove('speaking');
+    speakingEl = on ? el : null;
+    if (el) el.classList.toggle('speaking', on);
+  }
+  async function speak(text, el) {
+    if (!SPEAK) return openVoiceHelp(true);
+    await voicesReady();
+    if (!arVoice) return openVoiceHelp(false);
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ar-SA';
-    const v = arVoice();
-    if (v) u.voice = v;
-    u.rate = 0.8;
+    u.voice = arVoice;
+    u.lang = arVoice.lang || 'ar-SA';
+    u.rate = slow ? 0.55 : 0.85;
+    u.onstart = () => mark(el, true);
+    u.onend = u.onerror = () => mark(el, false);
     speechSynthesis.speak(u);
-    if (!v && speechSynthesis.getVoices().length) {
-      toast('폰에 아랍어 음성이 없으면 소리가 안 날 수 있어요');
-    }
   }
-  if (canSpeak()) speechSynthesis.getVoices();
+  function setSlow(v) {
+    slow = v;
+    localStorage.setItem('arabic-vocab:slow', v ? '1' : '0');
+    document.querySelectorAll('.slow-toggle').forEach((b) => { b.setAttribute('aria-pressed', String(v)); });
+  }
+  document.querySelectorAll('.slow-toggle').forEach((b) => b.addEventListener('click', () => setSlow(!slow)));
+  setSlow(slow);
+
+  const help = $('#voiceHelp');
+  function openVoiceHelp(noApi) {
+    $('#vhNoApi').hidden = !noApi;
+    $('#vhSteps').hidden = noApi;
+    help.showModal();
+  }
+  $('#vhTest').onclick = async () => {
+    pickVoice();
+    if (arVoice) { help.close(); speak('مَرْحَباً'); toast('아랍어 음성을 찾았어요'); }
+    else toast('아직 아랍어 음성이 없어요. 설치 후 앱을 완전히 닫았다 다시 열어 보세요');
+  };
 
   // ── 암기 모드 ─────────────────────────────
   const quiz = $('#quiz');
@@ -295,7 +343,7 @@
     drawCard();
   };
   $('#qPrev').onclick = () => { if (qi > 0) { qi--; drawCard(); } };
-  $('#qSpeak').onclick = () => deck[qi] && speak(deck[qi].word);
+  $('#qSpeak').onclick = (e) => deck[qi] && speak(deck[qi].word, e.currentTarget);
   $('#qFlipMode').onclick = () => {
     qMode = qMode === 'ar' ? 'mean' : 'ar';
     localStorage.setItem('arabic-vocab:quiz', qMode);
