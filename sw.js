@@ -1,6 +1,6 @@
 // 오프라인에서도 열리도록 앱 파일을 캐시. 온라인이면 항상 최신 파일을 먼저 받음.
-const CACHE = 'arabic-vocab-v7';
-const FILES = ['./', 'index.html', 'app.css?v=7', 'app.js?v=7', 'words.js?v=7', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'arabic-vocab-v8';
+const FILES = ['./', 'index.html', 'app.css?v=8', 'app.js?v=8', 'words.js?v=8', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -12,6 +12,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const same = new URL(req.url).origin === location.origin;
+  // 다른 사이트(인터넷 발음 등)는 서비스워커가 건드리지 않고 브라우저에 맡김
+  if (!same && !req.url.startsWith('https://fonts.')) return;
   e.respondWith(
     // 같은 사이트 파일은 브라우저 캐시를 건너뛰고 서버에 새 버전이 있는지 확인
     fetch(req, same ? { cache: 'no-cache' } : undefined).then((res) => {
