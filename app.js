@@ -6,6 +6,8 @@
   const $ = (s) => document.querySelector(s);
 
   // ── 저장 ─────────────────────────────────
+  const SEEDED_KEY = 'arabic-vocab:seeded';   // 이미 넣은 엑셀 단어 번호들
+  const hadData = !!localStorage.getItem(KEY);
   let words = load();
   let sort = localStorage.getItem(SORT_KEY) || 'no';
 
@@ -41,7 +43,41 @@
       added: Number(w.added) || Date.now(),
     };
   }
-  if (!localStorage.getItem(KEY)) save();
+  if (!hadData) save();
+
+  // words.js 에 새로 생긴 엑셀 단어를 이미 쓰던 폰에도 넣어 줌.
+  // 한 번 넣은 번호는 기록해 두므로, 사용자가 지운 단어는 다시 생기지 않음.
+  function mergeSeed() {
+    const seeds = window.SEED_WORDS || [];
+    let done;
+    try { done = JSON.parse(localStorage.getItem(SEEDED_KEY) || 'null'); } catch (e) { done = null; }
+    if (!Array.isArray(done)) {
+      // 기록이 없으면: 새 설치는 전부 이미 들어갔고, 예전 설치는 처음 36개까지 들어가 있음
+      done = seeds.filter((s) => !hadData || s.no <= 36).map((s) => s.no);
+    }
+    const doneSet = new Set(done);
+    const have = new Set(words.map((w) => norm(w.word)));
+    const usedNo = new Set(words.map((w) => w.no));
+    const fresh = [];
+    for (const s of seeds) {
+      if (doneSet.has(s.no)) continue;
+      doneSet.add(s.no);
+      if (have.has(norm(s.word))) continue;
+      const w = clean({ ...s, id: uid(), added: Date.now() + fresh.length });
+      if (!w) continue;
+      have.add(norm(w.word));
+      fresh.push(w);
+    }
+    // 엑셀 번호를 그대로 쓰고, 이미 다른 단어가 쓰는 번호만 맨 뒤로
+    const clash = fresh.filter((w) => usedNo.has(w.no));
+    fresh.forEach((w) => { if (!clash.includes(w)) usedNo.add(w.no); });
+    let next = Math.max(0, ...usedNo) + 1;
+    clash.forEach((w) => { w.no = next++; });
+    words.push(...fresh);
+    const added = fresh.length;
+    try { localStorage.setItem(SEEDED_KEY, JSON.stringify([...doneSet])); } catch (e) {}
+    if (added) { save(); setTimeout(() => toast(`새 단어 ${added}개가 추가됐어요`), 400); }
+  }
 
   // ── 검색용 정규화 ─────────────────────────
   // 하라캇(모음 부호)·타트윌을 빼고, 알리프/야/타 마르부타 변형을 하나로 묶어
@@ -369,8 +405,9 @@
     else if (act === 'export-json') exportJson();
     else if (act === 'import') $('#file').click();
     else if (act === 'reset') {
-      if (confirm('추가·수정한 단어를 모두 지우고 처음 엑셀 단어장(36개)으로 되돌릴까요?\n먼저 백업 파일을 저장해 두는 것을 권합니다.')) {
-        words = seed(); save(); render(); toast('처음 단어장으로 되돌렸습니다');
+      if (confirm(`추가·수정한 단어를 모두 지우고 엑셀 단어장(${(window.SEED_WORDS || []).length}개)으로 되돌릴까요?\n먼저 백업 파일을 저장해 두는 것을 권합니다.`)) {
+        words = seed(); save();
+        try { localStorage.setItem(SEEDED_KEY, JSON.stringify((window.SEED_WORDS || []).map((s) => s.no))); } catch (e) {} render(); toast('처음 단어장으로 되돌렸습니다');
       }
     }
   });
@@ -478,5 +515,6 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
+  mergeSeed();
   render();
 })();

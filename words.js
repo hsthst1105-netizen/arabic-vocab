@@ -1,4 +1,4 @@
-// 처음 단어장 (아랍어_단어장.xlsx 에서 가져옴).
+// 엑셀 단어장 (아랍어_단어장.xlsx 에서 가져옴). 새 단어를 끝에 붙이면 이미 쓰던 폰에도 자동으로 추가됨.
 // 앱에서 추가·수정한 단어는 이 파일이 아니라 폰(브라우저)에 저장됩니다.
 window.SEED_WORDS = [
   { no: 1,  word: "وَ",          meaning: "and" },
@@ -36,5 +36,13 @@ window.SEED_WORDS = [
   { no: 33, word: "وَلَد",        meaning: "boy" },
   { no: 34, word: "رَجُل",        meaning: "man" },
   { no: 35, word: "بِنْت",        meaning: "daughter, a girl" },
-  { no: 36, word: "اِمْرَأة",      meaning: "woman" }
+  { no: 36, word: "اِمْرَأة",      meaning: "woman" },
+  { no: 37, word: "مُهَنْدِس",     meaning: "engineer" },
+  { no: 38, word: "هُوَّ",         meaning: "he" },
+  { no: 39, word: "هِيَّ",         meaning: "she" },
+  { no: 40, word: "جَوْعان",      meaning: "hungry" },
+  { no: 41, word: "غَريب",        meaning: "weird" },
+  { no: 42, word: "مُعَلِّم",       meaning: "teacher" },
+  { no: 43, word: "جِدّاً",        meaning: "very" },
+  { no: 44, word: "هَلْ",          meaning: "Is, Do, Does", note: "질문을 시작하는 말 (엑셀에는 43번과 같은 جِدّاً로 적혀 있었음)" }
 ];
