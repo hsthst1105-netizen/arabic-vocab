@@ -290,9 +290,10 @@
   const SPK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
   let slow = localStorage.getItem('arabic-vocab:slow') === '1';
   let arVoice = null;
+  function isArVoice(v) { return /^ar([-_]|$)|^arb?$/i.test(v.lang) || /arabic|العربية|아랍/i.test(v.name); }
   function pickVoice() {
     const vs = SPEAK ? speechSynthesis.getVoices() : [];
-    const ar = vs.filter((v) => /^ar([-_]|$)/i.test(v.lang));
+    const ar = vs.filter(isArVoice);
     // 네트워크 음성(구글)이 대체로 더 자연스러움
     arVoice = ar.find((v) => !v.localService) || ar.find((v) => /sa|eg/i.test(v.lang)) || ar[0] || null;
     return vs.length;
@@ -354,8 +355,8 @@
   }
   function diagText() {
     const vs = SPEAK ? speechSynthesis.getVoices() : [];
-    const ar = vs.filter((v) => /^ar([-_]|$)/i.test(v.lang));
-    const langs = [...new Set(vs.map((v) => v.lang))].slice(0, 12).join(', ');
+    const ar = vs.filter(isArVoice);
+    const langs = [...new Set(vs.map((v) => v.lang))].sort().join(', ');
     return [
       '브라우저: ' + browserName(),
       '앱으로 실행: ' + (matchMedia('(display-mode: standalone)').matches ? '예' : '아니오'),
