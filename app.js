@@ -167,7 +167,7 @@
         <span class="no">${w.no ?? ''}</span>
         <span class="m"><span class="meaning">${hl(w.meaning || '(뜻 없음)', lower)}</span>${sub ? `<span class="sub">${hl(sub, lower)}</span>` : ''}</span>
         <span class="w" lang="ar">${esc(w.word)}</span>
-      </button>${SPEAK ? `<button class="say" data-say="${esc(w.id)}" aria-label="${esc(w.meaning || '단어')} 발음 듣기">${SPK_ICON}</button>` : ''}</li>`;
+      </button></li>`;
     }).join('');
 
     empty.hidden = shown.length > 0;
@@ -195,12 +195,6 @@
   const detail = $('#detail');
   let current = null;
   list.addEventListener('click', (e) => {
-    const say = e.target.closest('.say');
-    if (say) {
-      const w = words.find((x) => x.id === say.dataset.say);
-      if (w) speak(w.word, say);
-      return;
-    }
     const row = e.target.closest('.row');
     if (!row) return;
     const w = words.find((x) => x.id === row.dataset.id);
@@ -215,7 +209,6 @@
     $('#dNote').textContent = w.note;
     detail.showModal();
   }
-  $('#speakBtn').onclick = (e) => current && speak(current.word, e.currentTarget);
   $('#editBtn').onclick = () => { detail.close(); openEditor(current); };
   $('#delBtn').onclick = () => {
     if (!current) return;
@@ -284,157 +277,6 @@
   });
   $('#addBtn').onclick = () => openEditor(null, q.value.trim());
 
-  // ── 발음 (기기 음성 합성) ──────────────────
-  // 폰에 깔린 음성 엔진의 아랍어 목소리로 읽음. 없으면 설치 방법을 안내.
-  const SPEAK = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-  const SPK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
-  let slow = localStorage.getItem('arabic-vocab:slow') === '1';
-  let arVoice = null;
-  function isArVoice(v) { return /^ar([-_]|$)|^arb?$/i.test(v.lang) || /arabic|العربية|아랍/i.test(v.name); }
-  function pickVoice() {
-    const vs = SPEAK ? speechSynthesis.getVoices() : [];
-    const ar = vs.filter(isArVoice);
-    // 네트워크 음성(구글)이 대체로 더 자연스러움
-    arVoice = ar.find((v) => !v.localService) || ar.find((v) => /sa|eg/i.test(v.lang)) || ar[0] || null;
-    return vs.length;
-  }
-  function voicesReady() {
-    return new Promise((res) => {
-      if (pickVoice()) return res();
-      let done = false;
-      const fin = () => { if (!done) { done = true; pickVoice(); res(); } };
-      speechSynthesis.addEventListener('voiceschanged', fin, { once: true });
-      setTimeout(fin, 1200);
-    });
-  }
-  if (SPEAK) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
-
-  let speakingEl = null;
-  function mark(el, on) {
-    if (speakingEl && speakingEl !== el) speakingEl.classList.remove('speaking');
-    speakingEl = on ? el : null;
-    if (el) el.classList.toggle('speaking', on);
-  }
-  let lastErr = '';
-  let player = null;
-  // 폰에 아랍어 목소리가 없을 때: 구글 번역의 아랍어 음성을 받아서 재생 (인터넷 필요)
-  function onlineUrl(text) {
-    return 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=' + encodeURIComponent(text);
-  }
-  function playOnline(text, el) {
-    try { if (player) { player.pause(); player.onended = player.onerror = null; } } catch (e) {}
-    try { speechSynthesis.cancel(); } catch (e) {}
-    const a = new Audio(onlineUrl(text));
-    player = a;
-    a.playbackRate = slow ? 0.7 : 1;
-    if ('preservesPitch' in a) a.preservesPitch = true;
-    a.onplaying = () => { lastErr = ''; mark(el, true); };
-    a.onended = () => mark(el, false);
-    a.onerror = () => {
-      mark(el, false);
-      lastErr = navigator.onLine ? 'online-audio-failed' : 'offline';
-      toast(navigator.onLine ? '발음을 받아 오지 못했어요' : '인터넷에 연결되어 있어야 발음을 들을 수 있어요', '점검', openDiag);
-    };
-    a.play().catch((e) => {
-      if (e && e.name === 'NotAllowedError') return;
-      // onerror 가 따로 처리
-    });
-  }
-  async function speak(text, el, opts = {}) {
-    if (!opts.lang) {
-      if (SPEAK) await voicesReady();
-      if (!arVoice) return playOnline(text, el);   // 기기 아랍어 목소리가 없으면 인터넷 음성
-    }
-    if (!SPEAK) return openVoiceHelp(true);
-    try { speechSynthesis.cancel(); } catch (e) {}
-    try { if (player) player.pause(); } catch (e) {}
-    const u = new SpeechSynthesisUtterance(text);
-    if (opts.voice) u.voice = opts.voice; else if (arVoice && !opts.lang) u.voice = arVoice;
-    u.lang = opts.lang || (arVoice && arVoice.lang) || 'ar-SA';
-    u.rate = slow ? 0.55 : 0.85;
-    let started = false, failed = false;
-    u.onstart = () => { started = true; lastErr = ''; mark(el, true); };
-    u.onend = () => mark(el, false);
-    u.onerror = (e) => {
-      mark(el, false);
-      lastErr = (e && e.error) || 'error';
-      if (lastErr === 'interrupted' || lastErr === 'canceled') return;
-      failed = true;
-      if (!opts.lang) playOnline(text, el);        // 기기 음성이 실패하면 인터넷 음성으로
-      else toast('발음을 재생하지 못했어요 (' + lastErr + ')', '점검', openDiag);
-    };
-    setTimeout(() => {
-      if (!started && !failed && !lastErr) {
-        lastErr = 'no-start'; mark(el, false);
-        try { speechSynthesis.cancel(); } catch (e) {}
-        if (!opts.lang) playOnline(text, el); else toast('소리가 나지 않았나요?', '점검', openDiag);
-      }
-    }, 2500);
-    setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) { lastErr = String(e && e.message || e); } }, 60);
-  }
-
-  // ── 발음 점검 ─────────────────────────────
-  const diag = $('#diag');
-  function browserName() {
-    const ua = navigator.userAgent;
-    if (/SamsungBrowser\/([\d.]+)/.test(ua)) return '삼성 인터넷 ' + RegExp.$1;
-    if (/EdgA?\/([\d.]+)/.test(ua)) return 'Edge ' + RegExp.$1;
-    if (/Chrome\/([\d.]+)/.test(ua)) return '크롬 ' + RegExp.$1;
-    if (/Version\/([\d.]+).*Safari/.test(ua)) return 'Safari ' + RegExp.$1;
-    return ua.slice(0, 60);
-  }
-  function diagText() {
-    const vs = SPEAK ? speechSynthesis.getVoices() : [];
-    const ar = vs.filter(isArVoice);
-    const langs = [...new Set(vs.map((v) => v.lang))].sort().join(', ');
-    return [
-      '브라우저: ' + browserName(),
-      '앱으로 실행: ' + (matchMedia('(display-mode: standalone)').matches ? '예' : '아니오'),
-      '음성 읽기 지원: ' + (SPEAK ? '예' : '아니오'),
-      '목소리 개수: ' + vs.length + (langs ? ' (' + langs + ')' : ''),
-      '아랍어 목소리: ' + (ar.length ? ar.map((v) => v.name + ' / ' + v.lang).join(', ') : '없음'),
-      '선택된 목소리: ' + (arVoice ? arVoice.name : '없음 → 인터넷 음성 사용'),
-      '인터넷 연결: ' + (navigator.onLine ? '예' : '아니오'),
-      '마지막 오류: ' + (lastErr || '없음'),
-    ].join('\n');
-  }
-  function openDiag() {
-    let out;
-    try { pickVoice(); out = diagText(); } catch (e) { out = '점검 중 오류: ' + (e && e.message || e); }
-    $('#diagOut').textContent = out;
-    try { diag.open || diag.showModal(); } catch (e) { toast('점검 화면을 열지 못했어요: ' + (e && e.message || e)); }
-  }
-  $('#dgAr').onclick = (e) => { speak('مَرْحَباً', e.currentTarget); setTimeout(() => { $('#diagOut').textContent = diagText(); }, 3200); };
-  $('#dgKo').onclick = (e) => {
-    const ko = SPEAK && speechSynthesis.getVoices().find((v) => /^ko/i.test(v.lang));
-    speak('안녕하세요', e.currentTarget, { lang: 'ko-KR', voice: ko });
-    setTimeout(() => { $('#diagOut').textContent = diagText(); }, 3200);
-  };
-  $('#dgCopy').onclick = async () => {
-    try { await navigator.clipboard.writeText(diagText()); toast('복사했어요. 채팅에 붙여 넣어 주세요'); }
-    catch (e) { toast('복사가 안 되면 화면을 캡처해 주세요'); }
-  };
-
-  function setSlow(v) {
-    slow = v;
-    localStorage.setItem('arabic-vocab:slow', v ? '1' : '0');
-    document.querySelectorAll('.slow-toggle').forEach((b) => { b.setAttribute('aria-pressed', String(v)); });
-  }
-  document.querySelectorAll('.slow-toggle').forEach((b) => b.addEventListener('click', () => setSlow(!slow)));
-  setSlow(slow);
-
-  const help = $('#voiceHelp');
-  function openVoiceHelp(noApi) {
-    $('#vhNoApi').hidden = !noApi;
-    $('#vhSteps').hidden = noApi;
-    help.showModal();
-  }
-  $('#vhTest').onclick = async () => {
-    pickVoice();
-    if (arVoice) { help.close(); speak('مَرْحَباً'); toast('아랍어 음성을 찾았어요'); }
-    else toast('아직 아랍어 음성이 없어요. 설치 후 앱을 완전히 닫았다 다시 열어 보세요');
-  };
-
   // ── 암기 모드 ─────────────────────────────
   const quiz = $('#quiz');
   let deck = [], qi = 0, flipped = false;
@@ -477,7 +319,6 @@
     drawCard();
   };
   $('#qPrev').onclick = () => { if (qi > 0) { qi--; drawCard(); } };
-  $('#qSpeak').onclick = (e) => deck[qi] && speak(deck[qi].word, e.currentTarget);
   $('#qFlipMode').onclick = () => {
     qMode = qMode === 'ar' ? 'mean' : 'ar';
     localStorage.setItem('arabic-vocab:quiz', qMode);
@@ -502,7 +343,6 @@
     } else if (act === 'export-csv') exportCsv();
     else if (act === 'export-json') exportJson();
     else if (act === 'import') $('#file').click();
-    else if (act === 'diag') openDiag();
     else if (act === 'reset') {
       if (confirm(`추가·수정한 단어를 모두 지우고 엑셀 단어장(${(window.SEED_WORDS || []).length}개)으로 되돌릴까요?\n먼저 백업 파일을 저장해 두는 것을 권합니다.`)) {
         words = seed(); save();
