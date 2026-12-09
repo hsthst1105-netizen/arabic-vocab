@@ -367,9 +367,10 @@
     ].join('\n');
   }
   function openDiag() {
-    pickVoice();
-    $('#diagOut').textContent = diagText();
-    diag.open || diag.showModal();
+    let out;
+    try { pickVoice(); out = diagText(); } catch (e) { out = '점검 중 오류: ' + (e && e.message || e); }
+    $('#diagOut').textContent = out;
+    try { diag.open || diag.showModal(); } catch (e) { toast('점검 화면을 열지 못했어요: ' + (e && e.message || e)); }
   }
   $('#dgAr').onclick = (e) => { speak('مَرْحَباً', e.currentTarget); setTimeout(() => { $('#diagOut').textContent = diagText(); }, 3200); };
   $('#dgKo').onclick = (e) => {

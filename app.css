@@ -222,3 +222,4 @@ form textarea { resize: vertical; }
 .dg-out { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--paper-2); font: 13px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dg-tips { margin: 0; padding-left: 18px; font-size: 14px; color: var(--ink-2); display: grid; gap: 4px; }
 .dg-tips b { color: var(--ink); }
+.menu-ver { margin: 4px 12px 4px; font-size: 12px; color: var(--ink-3); }
