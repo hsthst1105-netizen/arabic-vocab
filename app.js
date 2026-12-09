@@ -314,19 +314,74 @@
     speakingEl = on ? el : null;
     if (el) el.classList.toggle('speaking', on);
   }
-  async function speak(text, el) {
+  let lastErr = '';
+  async function speak(text, el, opts = {}) {
     if (!SPEAK) return openVoiceHelp(true);
     await voicesReady();
-    if (!arVoice) return openVoiceHelp(false);
-    speechSynthesis.cancel();
+    const total = speechSynthesis.getVoices().length;
+    // 목소리 목록은 있는데 아랍어가 없으면 설치 안내. 목록 자체를 안 주는 브라우저면 일단 시도.
+    if (!arVoice && total > 0 && !opts.lang) return openVoiceHelp(false);
+    try { speechSynthesis.cancel(); } catch (e) {}
     const u = new SpeechSynthesisUtterance(text);
-    u.voice = arVoice;
-    u.lang = arVoice.lang || 'ar-SA';
+    if (opts.voice) u.voice = opts.voice; else if (arVoice && !opts.lang) u.voice = arVoice;
+    u.lang = opts.lang || (arVoice && arVoice.lang) || 'ar-SA';
     u.rate = slow ? 0.55 : 0.85;
-    u.onstart = () => mark(el, true);
-    u.onend = u.onerror = () => mark(el, false);
-    speechSynthesis.speak(u);
+    let started = false;
+    u.onstart = () => { started = true; lastErr = ''; mark(el, true); };
+    u.onend = () => mark(el, false);
+    u.onerror = (e) => {
+      mark(el, false);
+      lastErr = (e && e.error) || 'error';
+      if (lastErr !== 'interrupted' && lastErr !== 'canceled') toast('발음을 재생하지 못했어요 (' + lastErr + ')', '점검', openDiag);
+    };
+    // 일부 폰은 오류도 없이 조용히 실패함 → 시작 신호가 없으면 알려 줌
+    setTimeout(() => {
+      if (!started && !lastErr) { lastErr = 'no-start'; mark(el, false); toast('소리가 나지 않았나요?', '점검', openDiag); }
+    }, 3000);
+    // 크롬 일부 버전은 cancel 직후 speak 가 무시되는 문제가 있어 살짝 늦춤
+    setTimeout(() => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) { lastErr = String(e && e.message || e); } }, 60);
   }
+
+  // ── 발음 점검 ─────────────────────────────
+  const diag = $('#diag');
+  function browserName() {
+    const ua = navigator.userAgent;
+    if (/SamsungBrowser\/([\d.]+)/.test(ua)) return '삼성 인터넷 ' + RegExp.$1;
+    if (/EdgA?\/([\d.]+)/.test(ua)) return 'Edge ' + RegExp.$1;
+    if (/Chrome\/([\d.]+)/.test(ua)) return '크롬 ' + RegExp.$1;
+    if (/Version\/([\d.]+).*Safari/.test(ua)) return 'Safari ' + RegExp.$1;
+    return ua.slice(0, 60);
+  }
+  function diagText() {
+    const vs = SPEAK ? speechSynthesis.getVoices() : [];
+    const ar = vs.filter((v) => /^ar([-_]|$)/i.test(v.lang));
+    const langs = [...new Set(vs.map((v) => v.lang))].slice(0, 12).join(', ');
+    return [
+      '브라우저: ' + browserName(),
+      '앱으로 실행: ' + (matchMedia('(display-mode: standalone)').matches ? '예' : '아니오'),
+      '음성 읽기 지원: ' + (SPEAK ? '예' : '아니오'),
+      '목소리 개수: ' + vs.length + (langs ? ' (' + langs + ')' : ''),
+      '아랍어 목소리: ' + (ar.length ? ar.map((v) => v.name + ' / ' + v.lang).join(', ') : '없음'),
+      '선택된 목소리: ' + (arVoice ? arVoice.name : '없음'),
+      '마지막 오류: ' + (lastErr || '없음'),
+    ].join('\n');
+  }
+  function openDiag() {
+    pickVoice();
+    $('#diagOut').textContent = diagText();
+    diag.open || diag.showModal();
+  }
+  $('#dgAr').onclick = (e) => { speak('مَرْحَباً', e.currentTarget); setTimeout(() => { $('#diagOut').textContent = diagText(); }, 3200); };
+  $('#dgKo').onclick = (e) => {
+    const ko = SPEAK && speechSynthesis.getVoices().find((v) => /^ko/i.test(v.lang));
+    speak('안녕하세요', e.currentTarget, { lang: 'ko-KR', voice: ko });
+    setTimeout(() => { $('#diagOut').textContent = diagText(); }, 3200);
+  };
+  $('#dgCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(diagText()); toast('복사했어요. 채팅에 붙여 넣어 주세요'); }
+    catch (e) { toast('복사가 안 되면 화면을 캡처해 주세요'); }
+  };
+
   function setSlow(v) {
     slow = v;
     localStorage.setItem('arabic-vocab:slow', v ? '1' : '0');
@@ -414,6 +469,7 @@
     } else if (act === 'export-csv') exportCsv();
     else if (act === 'export-json') exportJson();
     else if (act === 'import') $('#file').click();
+    else if (act === 'diag') openDiag();
     else if (act === 'reset') {
       if (confirm(`추가·수정한 단어를 모두 지우고 엑셀 단어장(${(window.SEED_WORDS || []).length}개)으로 되돌릴까요?\n먼저 백업 파일을 저장해 두는 것을 권합니다.`)) {
         words = seed(); save();

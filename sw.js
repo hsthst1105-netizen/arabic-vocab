@@ -1,5 +1,5 @@
 // 오프라인에서도 열리도록 앱 파일을 캐시. 온라인이면 항상 최신 파일을 먼저 받음.
-const CACHE = 'arabic-vocab-v4';
+const CACHE = 'arabic-vocab-v5';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'words.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

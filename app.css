@@ -216,3 +216,9 @@ form textarea { resize: vertical; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { border: 0; background: none; color: var(--signal); font-weight: 700; padding: 0; }
+
+#diag h2 { margin: 0; font-size: 19px; }
+.dg-p { margin: 0; font-size: 15px; color: var(--ink-2); }
+.dg-out { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--paper-2); font: 13px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dg-tips { margin: 0; padding-left: 18px; font-size: 14px; color: var(--ink-2); display: grid; gap: 4px; }
+.dg-tips b { color: var(--ink); }

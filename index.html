@@ -35,6 +35,8 @@
         <button data-act="sort-en">뜻 가나다·ABC순</button>
         <button data-act="sort-new">최근 추가순</button>
         <hr>
+        <button data-act="diag">발음 점검</button>
+        <hr>
         <button data-act="export-csv">엑셀(CSV)로 내보내기</button>
         <button data-act="export-json">백업 파일 저장</button>
         <button data-act="import">백업·CSV 불러오기</button>
@@ -142,6 +144,28 @@
       <div class="d-actions">
         <button class="btn ghost" type="button" data-close>닫기</button>
         <button class="btn primary" id="vhTest" type="button">다시 확인</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 발음 점검 -->
+  <dialog class="sheet" id="diag" aria-labelledby="dgTitle">
+    <div class="sheet-body">
+      <h2 id="dgTitle">발음 점검</h2>
+      <p class="dg-p">두 버튼을 눌러 소리가 나는지 확인해 보세요. 미디어 볼륨(음악·영상 볼륨)이 켜져 있어야 들립니다.</p>
+      <div class="d-actions">
+        <button class="btn" id="dgAr" type="button">아랍어 테스트</button>
+        <button class="btn" id="dgKo" type="button">한국어 테스트</button>
+      </div>
+      <pre class="dg-out" id="diagOut"></pre>
+      <ul class="dg-tips">
+        <li>한국어도 안 들리면: 볼륨 버튼을 누르고 <b>미디어 볼륨</b>을 올려 보세요.</li>
+        <li>한국어만 들리면: 아랍어 음성이 아직 안 깔렸거나, 폰을 재시작해야 할 수 있어요.</li>
+        <li>둘 다 안 들리면: 이 주소를 <b>크롬</b>에서 열어 다시 해 보세요.</li>
+      </ul>
+      <div class="d-actions">
+        <button class="btn ghost" type="button" data-close>닫기</button>
+        <button class="btn primary" id="dgCopy" type="button">결과 복사</button>
       </div>
     </div>
   </dialog>
