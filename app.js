@@ -76,7 +76,17 @@
     words.push(...fresh);
     const added = fresh.length;
     try { localStorage.setItem(SEEDED_KEY, JSON.stringify([...doneSet])); } catch (e) {}
-    if (added) { save(); setTimeout(() => toast(`새 단어 ${added}개가 추가됐어요`), 400); }
+    // 44번에 잘못 붙였던 메모를 지우고 엑셀 표기(هَل)로 맞춤 (사용자가 고치지 않은 경우만)
+    let fixed = false;
+    for (const w of words) {
+      if (w.note === '질문을 시작하는 말 (엑셀에는 43번과 같은 جِدّاً로 적혀 있었음)') {
+        w.note = '';
+        if (w.word === 'هَلْ') w.word = 'هَل';
+        fixed = true;
+      }
+    }
+    if (added || fixed) save();
+    if (added) setTimeout(() => toast(`새 단어 ${added}개가 추가됐어요`), 400);
   }
 
   // ── 검색용 정규화 ─────────────────────────

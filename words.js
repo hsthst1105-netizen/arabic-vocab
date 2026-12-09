@@ -44,5 +44,5 @@ window.SEED_WORDS = [
   { no: 41, word: "غَريب",        meaning: "weird" },
   { no: 42, word: "مُعَلِّم",       meaning: "teacher" },
   { no: 43, word: "جِدّاً",        meaning: "very" },
-  { no: 44, word: "هَلْ",          meaning: "Is, Do, Does", note: "질문을 시작하는 말 (엑셀에는 43번과 같은 جِدّاً로 적혀 있었음)" }
+  { no: 44, word: "هَل",          meaning: "Is, Do, Does" }
 ];
