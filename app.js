@@ -85,6 +85,21 @@
         fixed = true;
       }
     }
+    // 엑셀 단어의 메모·발음 정리 (한 번만). 사용자가 직접 바꾼 메모·발음은 건드리지 않음
+    if (localStorage.getItem('arabic-vocab:notes-v1') !== '1') {
+      const OLD_NOTES = ['', '남성에게 (엑셀에는 뜻이 비어 있었음)'];
+      const byWord = new Map(seeds.map((s) => [s.word.normalize('NFC'), s]));
+      const byNorm = new Map();
+      seeds.forEach((s) => { const k = norm(s.word); byNorm.set(k, byNorm.has(k) ? null : s); });
+      for (const w of words) {
+        const s = byWord.get(w.word.normalize('NFC')) || byNorm.get(norm(w.word));
+        if (!s) continue;
+        const want = s.note || '';
+        if (w.note !== want && OLD_NOTES.includes(w.note)) { w.note = want; fixed = true; }
+        if (w.pron === '아인드' && !s.pron) { w.pron = ''; fixed = true; }
+      }
+      try { localStorage.setItem('arabic-vocab:notes-v1', '1'); } catch (e) {}
+    }
     if (added || fixed) save();
     if (added) setTimeout(() => toast(`새 단어 ${added}개가 추가됐어요`), 400);
   }

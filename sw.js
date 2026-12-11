@@ -1,6 +1,6 @@
 // 오프라인에서도 열리도록 앱 파일을 캐시. 온라인이면 항상 최신 파일을 먼저 받음.
-const CACHE = 'arabic-vocab-v12';
-const FILES = ['./', 'index.html', 'app.css?v=12', 'app.js?v=12', 'words.js?v=12', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'arabic-vocab-v13';
+const FILES = ['./', 'index.html', 'app.css?v=13', 'app.js?v=13', 'words.js?v=13', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
