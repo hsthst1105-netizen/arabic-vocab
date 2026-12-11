@@ -45,5 +45,11 @@ window.SEED_WORDS = [
   { no: 42, word: "مُعَلِّم",       meaning: "teacher" },
   { no: 43, word: "جِدّاً",        meaning: "very" },
   { no: 44, word: "هَل",          meaning: "Is, Do, Does" },
-  { no: 45, word: "أُسْتاذة",      meaning: "professor" }
+  { no: 45, word: "أُسْتاذة",      meaning: "professor" },
+  { no: 46, word: "مَلِكة", meaning: "queen" },
+  { no: 47, word: "مَدينة", meaning: "city" },
+  { no: 48, word: "واسِعة", meaning: "spacious" },
+  { no: 49, word: "جامِعة", meaning: "university" },
+  { no: 50, word: "غُرْفة", meaning: "room" },
+  { no: 51, word: "سَيّارة", meaning: "car" }
 ];
