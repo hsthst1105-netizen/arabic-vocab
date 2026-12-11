@@ -44,5 +44,6 @@ window.SEED_WORDS = [
   { no: 41, word: "غَريب",        meaning: "weird" },
   { no: 42, word: "مُعَلِّم",       meaning: "teacher" },
   { no: 43, word: "جِدّاً",        meaning: "very" },
-  { no: 44, word: "هَل",          meaning: "Is, Do, Does" }
+  { no: 44, word: "هَل",          meaning: "Is, Do, Does" },
+  { no: 45, word: "أُسْتاذة",      meaning: "professor" }
 ];
