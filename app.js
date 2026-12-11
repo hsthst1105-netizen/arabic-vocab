@@ -100,6 +100,14 @@
       }
       try { localStorage.setItem('arabic-vocab:notes-v1', '1'); } catch (e) {}
     }
+    // '남성'/'여성' 표시는 빼기로 함 (한 번만, 엑셀 단어만)
+    if (localStorage.getItem('arabic-vocab:notes-v2') !== '1') {
+      const seedWords = new Set(seeds.map((s) => s.word.normalize('NFC')));
+      for (const w of words) {
+        if ((w.note === '남성' || w.note === '여성') && seedWords.has(w.word.normalize('NFC'))) { w.note = ''; fixed = true; }
+      }
+      try { localStorage.setItem('arabic-vocab:notes-v2', '1'); } catch (e) {}
+    }
     if (added || fixed) save();
     if (added) setTimeout(() => toast(`새 단어 ${added}개가 추가됐어요`), 400);
   }
